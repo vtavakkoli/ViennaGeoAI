@@ -12,7 +12,7 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Validate Compose
         run: docker compose config --quiet
@@ -43,7 +43,8 @@ jobs:
           curl --fail http://localhost:8080/collections | python -c 'import json,sys; data=json.load(sys.stdin); ids={x["id"] for x in data["collections"]}; required={"playgrounds","schools","bicycle_parking","drinking_fountains","swimming_pools"}; assert required <= ids, (required-ids)'
 
           response_file=$(mktemp)
-          status=$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' 'http://localhost:8080/collections/playgrounds/items?bbox=16.30%2C48.17%2C16.44%2C48.27&limit=3')
+          trap 'rm -f "$response_file"' EXIT
+          status=$(curl --silent --show-error --retry 4 --retry-delay 5 --connect-timeout 10 --max-time 45 --output "$response_file" --write-out '%{http_code}' 'http://localhost:8080/collections/playgrounds/items?bbox=16.30%2C48.17%2C16.44%2C48.27&limit=3')
           if [ "$status" != "200" ]; then
             echo "ViennaGeoAI WFS proxy returned HTTP $status"
             cat "$response_file"
